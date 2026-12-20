@@ -2,6 +2,15 @@
 
 All notable changes to this provider. Versions follow [SemVer](https://semver.org).
 
+## [0.5.0] - 2026-12-20
+
+### Added
+- `fireworks_deployment_shape` data source. It finds a validated shape for a model, optionally filtered by preset, GPU, precision or LoRA support, or looks up a named shape's latest version
+- `annotations` on `fireworks_deployment` and its data source. Keys must start with `custom/`
+
+### Changed
+- `deployment_shape` on `fireworks_deployment` also accepts a shape version name
+
 ## [0.4.0] - 2026-12-20
 
 ### Added

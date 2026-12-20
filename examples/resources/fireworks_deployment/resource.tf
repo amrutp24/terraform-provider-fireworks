@@ -1,17 +1,17 @@
+# Fireworks picks a validated shape for the model ("default" is used when
+# deployment_shape is unset).
 resource "fireworks_deployment" "llama" {
   base_model        = "accounts/fireworks/models/llama-v3p1-8b-instruct"
   display_name      = "prod inference"
   min_replica_count = 0 # scale to zero when idle
   max_replica_count = 2
-  accelerator_type  = "NVIDIA_H100_80GB"
-  precision         = "FP8"
-  region            = "US_IOWA_1"
 }
 
-# A deployment that can serve LoRA adapters (multi-LoRA). Addons need a
-# BF16 shape; FP8 and FP4 don't support them.
+# A specific shape. Hardware and precision come from the shape, so leave
+# accelerator_type and precision unset unless the shape allows overrides.
+# This one supports LoRA adapters (multi-LoRA).
 resource "fireworks_deployment" "multi_lora" {
-  base_model    = "accounts/fireworks/models/llama-v3p1-8b-instruct"
-  precision     = "BF16"
-  enable_addons = true
+  base_model       = "accounts/fireworks/models/mistral-7b"
+  deployment_shape = "accounts/fireworks/deploymentShapes/un5mmc48"
+  enable_addons    = true
 }

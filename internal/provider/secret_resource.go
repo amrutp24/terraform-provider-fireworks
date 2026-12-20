@@ -5,18 +5,21 @@ import (
 	"fmt"
 
 	"github.com/amrutp24/terraform-provider-fireworks/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var (
-	_ resource.Resource                = &SecretResource{}
-	_ resource.ResourceWithConfigure   = &SecretResource{}
-	_ resource.ResourceWithImportState = &SecretResource{}
+	_ resource.Resource                   = &SecretResource{}
+	_ resource.ResourceWithConfigure      = &SecretResource{}
+	_ resource.ResourceWithImportState    = &SecretResource{}
+	_ resource.ResourceWithValidateConfig = &SecretResource{}
 )
 
 func NewSecretResource() resource.Resource {
@@ -36,6 +39,9 @@ type SecretResourceModel struct {
 	Name     types.String `tfsdk:"name"`
 	KeyName  types.String `tfsdk:"key_name"`
 	Value    types.String `tfsdk:"value"`
+	// ValueWO is write-only: always null in plan and state, read from config.
+	ValueWO        types.String `tfsdk:"value_wo"`
+	ValueWOVersion types.Int64  `tfsdk:"value_wo_version"`
 }
 
 func (r *SecretResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
@@ -44,8 +50,12 @@ func (r *SecretResource) Metadata(ctx context.Context, req resource.MetadataRequ
 
 func (r *SecretResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "An account-level secret. The API never returns the value, so it is kept in Terraform state " +
-			"(protect your state) and changes made outside Terraform are not detected.",
+		Description: "An account-level secret. Set the value with value_wo (Terraform 1.11+), which is never stored " +
+			"in plan or state, or with value, which is kept in state. The API never returns the value, so changes " +
+			"made outside Terraform are not detected.",
+		MarkdownDescription: "An account-level secret. Set the value with `value_wo` (Terraform 1.11+), which is never " +
+			"stored in plan or state, or with `value`, which is kept in state. The API never returns the value, so " +
+			"changes made outside Terraform are not detected.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "Same as secret_id.",
@@ -73,12 +83,61 @@ func (r *SecretResource) Schema(ctx context.Context, req resource.SchemaRequest,
 				Required:    true,
 			},
 			"value": schema.StringAttribute{
-				Description: "Secret value. Stored in state; never read back from the API.",
-				Required:    true,
-				Sensitive:   true,
+				Description: "Secret value, kept in state. Prefer value_wo. Exactly one of value or value_wo must be set.",
+				MarkdownDescription: "Secret value, kept in state. Prefer `value_wo`. Exactly one of `value` or " +
+					"`value_wo` must be set.",
+				Optional:  true,
+				Sensitive: true,
+			},
+			"value_wo": schema.StringAttribute{
+				Description: "Write-only secret value (Terraform 1.11+), never stored in plan or state. Terraform " +
+					"can't see changes to it, so change value_wo_version to push a new value. Requires value_wo_version.",
+				MarkdownDescription: "Write-only secret value (Terraform 1.11+), never stored in plan or state. " +
+					"Terraform can't see changes to it, so change `value_wo_version` to push a new value. Requires " +
+					"`value_wo_version`.",
+				Optional:  true,
+				Sensitive: true,
+				WriteOnly: true,
+			},
+			"value_wo_version": schema.Int64Attribute{
+				Description:         "Change this to push a new value_wo to the API.",
+				MarkdownDescription: "Change this to push a new `value_wo` to the API.",
+				Optional:            true,
 			},
 		},
 	}
+}
+
+func (r *SecretResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var data SecretResourceModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
+	if resp.Diagnostics.HasError() || data.Value.IsUnknown() || data.ValueWO.IsUnknown() {
+		return
+	}
+	switch {
+	case data.Value.IsNull() == data.ValueWO.IsNull():
+		resp.Diagnostics.AddError(
+			"Invalid secret value configuration",
+			"Exactly one of value or value_wo must be set.",
+		)
+	case !data.ValueWO.IsNull() && data.ValueWOVersion.IsNull():
+		resp.Diagnostics.AddAttributeError(
+			path.Root("value_wo_version"),
+			"Missing value_wo_version",
+			"value_wo_version is required with value_wo. Change it to push a new value.",
+		)
+	}
+}
+
+// secretValue returns the value to send to the API. A write-only value comes
+// from config, since the framework nulls it in the plan.
+func secretValue(ctx context.Context, plan SecretResourceModel, config tfsdk.Config) (string, diag.Diagnostics) {
+	if !plan.Value.IsNull() {
+		return plan.Value.ValueString(), nil
+	}
+	var wo types.String
+	diags := config.GetAttribute(ctx, path.Root("value_wo"), &wo)
+	return wo.ValueString(), diags
 }
 
 func (r *SecretResource) Configure(ctx context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
@@ -113,7 +172,13 @@ func (r *SecretResource) Create(ctx context.Context, req resource.CreateRequest,
 		return
 	}
 
-	out, err := r.client.CreateSecret(ctx, data.SecretID.ValueString(), data.KeyName.ValueString(), data.Value.ValueString())
+	value, diags := secretValue(ctx, data, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	out, err := r.client.CreateSecret(ctx, data.SecretID.ValueString(), data.KeyName.ValueString(), value)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating secret", err.Error())
 		return
@@ -157,7 +222,16 @@ func (r *SecretResource) Update(ctx context.Context, req resource.UpdateRequest,
 		return
 	}
 
-	out, err := r.client.UpdateSecret(ctx, data.ID.ValueString(), data.KeyName.ValueString(), data.Value.ValueString())
+	// Always send the value: the docs don't say whether a PATCH without one
+	// keeps the stored value. value_wo is always present in config, and
+	// value_wo_version only exists to trigger an update when it changes.
+	value, diags := secretValue(ctx, data, req.Config)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+
+	out, err := r.client.UpdateSecret(ctx, data.ID.ValueString(), data.KeyName.ValueString(), value)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating secret", err.Error())
 		return

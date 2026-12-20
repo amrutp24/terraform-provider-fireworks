@@ -86,9 +86,9 @@ this provider nor `terraform plan` reports cost.
 | Name | Notes |
 | --- | --- |
 | `fireworks_deployment` | On-demand GPU inference. CRUD, import, waits for `READY`. |
-| `fireworks_dataset` | Fine-tuning or evaluation dataset. Immutable. Registers data by `external_url`; local file upload is not supported yet. |
-| `fireworks_supervised_fine_tuning_job` | Asynchronous SFT job. Immutable; progress shows in `state` on refresh. |
-| `fireworks_secret` | Account secret. The value is kept in state and never read back, so changes made outside Terraform aren't detected. |
+| `fireworks_dataset` | Deprecated. Fireworks no longer creates datasets; existing ones can be read, imported and deleted. |
+| `fireworks_supervised_fine_tuning_job` | Deprecated. Fireworks no longer accepts new managed fine-tuning jobs; existing ones can be read, imported, cancelled and deleted. |
+| `fireworks_secret` | Account secret. `value_wo` (Terraform 1.11+) keeps the value out of state; `value` stores it there. The API never returns it, so changes made outside Terraform aren't detected. |
 | `fireworks_deployed_model` | LoRA loaded onto a deployment or onto serverless. CRUD, import, waits for `DEPLOYED`. |
 
 ## Data sources
@@ -98,9 +98,8 @@ this provider nor `terraform plan` reports cost.
 | `fireworks_deployment` | An existing deployment. |
 | `fireworks_model` | A model, such as a fine-tune's output model. |
 
-Not implemented: autoscaling policy blocks and dataset file upload. API keys
-can't be managed: Fireworks only creates them after a browser sign-in, not
-with an API key.
+Not implemented: autoscaling policy blocks. API keys can't be managed:
+Fireworks only creates them after a browser sign-in, not with an API key.
 
 ## Development
 

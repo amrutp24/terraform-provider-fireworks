@@ -64,6 +64,15 @@ func (r *SFTJobResource) Schema(ctx context.Context, req resource.SchemaRequest,
 		Description: "A supervised fine-tuning job. Jobs run asynchronously and are immutable; " +
 			"changes force replacement. Running a job incurs training costs on your Fireworks account. " +
 			"Destroying a job that is still queued or running cancels it before deleting it.",
+		MarkdownDescription: "~> **Deprecated.** Fireworks no longer accepts new managed fine-tuning jobs; see the " +
+			"[migration guide](https://docs.fireworks.ai/fine-tuning/migrate-from-managed-training). Existing jobs " +
+			"can still be read, imported, cancelled and deleted.\n\n" +
+			"A supervised fine-tuning job. Jobs run asynchronously and are immutable; changes force replacement. " +
+			"Running a job incurs training costs on your Fireworks account. Destroying a job that is still queued " +
+			"or running cancels it before deleting it.",
+		DeprecationMessage: "Fireworks no longer accepts new managed fine-tuning jobs; see " +
+			"https://docs.fireworks.ai/fine-tuning/migrate-from-managed-training. Existing jobs can still be read, " +
+			"imported, cancelled and deleted. This resource may be removed in a future major version.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "Job ID (last segment of the resource name).",

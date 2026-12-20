@@ -3,12 +3,12 @@
 page_title: "fireworks_secret Resource - Fireworks"
 subcategory: ""
 description: |-
-  An account-level secret. The API never returns the value, so it is kept in Terraform state (protect your state) and changes made outside Terraform are not detected.
+  An account-level secret. Set the value with value_wo (Terraform 1.11+), which is never stored in plan or state, or with value, which is kept in state. The API never returns the value, so changes made outside Terraform are not detected.
 ---
 
 # fireworks_secret (Resource)
 
-An account-level secret. The API never returns the value, so it is kept in Terraform state (protect your state) and changes made outside Terraform are not detected.
+An account-level secret. Set the value with `value_wo` (Terraform 1.11+), which is never stored in plan or state, or with `value`, which is kept in state. The API never returns the value, so changes made outside Terraform are not detected.
 
 ## Example Usage
 
@@ -16,12 +16,17 @@ An account-level secret. The API never returns the value, so it is kept in Terra
 variable "wandb_api_key" {
   type      = string
   sensitive = true
+  ephemeral = true
 }
 
 resource "fireworks_secret" "wandb" {
   secret_id = "wandb"
   key_name  = "WANDB_API_KEY"
-  value     = var.wandb_api_key
+
+  # Write-only (Terraform 1.11+): never stored in plan or state.
+  value_wo = var.wandb_api_key
+  # Change this to push a new value.
+  value_wo_version = 1
 }
 ```
 
@@ -32,7 +37,14 @@ resource "fireworks_secret" "wandb" {
 
 - `key_name` (String) Name the secret is exposed under, e.g. WANDB_API_KEY.
 - `secret_id` (String) Secret identifier, the last segment of the resource name.
-- `value` (String, Sensitive) Secret value. Stored in state; never read back from the API.
+
+### Optional
+
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
+- `value` (String, Sensitive) Secret value, kept in state. Prefer `value_wo`. Exactly one of `value` or `value_wo` must be set.
+- `value_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only secret value (Terraform 1.11+), never stored in plan or state. Terraform can't see changes to it, so change `value_wo_version` to push a new value. Requires `value_wo_version`.
+- `value_wo_version` (Number) Change this to push a new `value_wo` to the API.
 
 ### Read-Only
 

@@ -49,6 +49,12 @@ func (r *DatasetResource) Metadata(ctx context.Context, req resource.MetadataReq
 func (r *DatasetResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "A dataset for fine-tuning or evaluation. Attributes are immutable; changes force replacement.",
+		MarkdownDescription: "~> **Deprecated.** Fireworks no longer creates datasets: since 2026-11-15 the create " +
+			"API returns `501`. Existing datasets can still be read, imported and deleted.\n\n" +
+			"A dataset for fine-tuning or evaluation. Attributes are immutable; changes force replacement.",
+		DeprecationMessage: "Fireworks no longer creates datasets: since 2026-11-15 the create API returns 501. " +
+			"Existing datasets can still be read, imported and deleted. This resource may be removed in a future " +
+			"major version.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "Same as dataset_id.",

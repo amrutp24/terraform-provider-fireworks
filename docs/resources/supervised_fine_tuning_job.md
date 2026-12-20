@@ -3,10 +3,13 @@
 page_title: "fireworks_supervised_fine_tuning_job Resource - Fireworks"
 subcategory: ""
 description: |-
+  ~> Deprecated. Fireworks no longer accepts new managed fine-tuning jobs; see the migration guide https://docs.fireworks.ai/fine-tuning/migrate-from-managed-training. Existing jobs can still be read, imported, cancelled and deleted.
   A supervised fine-tuning job. Jobs run asynchronously and are immutable; changes force replacement. Running a job incurs training costs on your Fireworks account. Destroying a job that is still queued or running cancels it before deleting it.
 ---
 
 # fireworks_supervised_fine_tuning_job (Resource)
+
+~> **Deprecated.** Fireworks no longer accepts new managed fine-tuning jobs; see the [migration guide](https://docs.fireworks.ai/fine-tuning/migrate-from-managed-training). Existing jobs can still be read, imported, cancelled and deleted.
 
 A supervised fine-tuning job. Jobs run asynchronously and are immutable; changes force replacement. Running a job incurs training costs on your Fireworks account. Destroying a job that is still queued or running cancels it before deleting it.
 

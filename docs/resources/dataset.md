@@ -3,10 +3,13 @@
 page_title: "fireworks_dataset Resource - Fireworks"
 subcategory: ""
 description: |-
+  ~> Deprecated. Fireworks no longer creates datasets: since 2026-11-15 the create API returns 501. Existing datasets can still be read, imported and deleted.
   A dataset for fine-tuning or evaluation. Attributes are immutable; changes force replacement.
 ---
 
 # fireworks_dataset (Resource)
+
+~> **Deprecated.** Fireworks no longer creates datasets: since 2026-11-15 the create API returns `501`. Existing datasets can still be read, imported and deleted.
 
 A dataset for fine-tuning or evaluation. Attributes are immutable; changes force replacement.
 

@@ -23,6 +23,12 @@ resource "fireworks_deployment" "llama" {
   display_name      = "prod inference"
   min_replica_count = 0 # scale to zero when idle
   max_replica_count = 2
+
+  # Keys must start with "custom/".
+  annotations = {
+    "custom/team" = "ml-platform"
+    "custom/env"  = "prod"
+  }
 }
 
 # A specific shape. Hardware and precision come from the shape, so leave
@@ -47,6 +53,7 @@ resource "fireworks_deployment" "multi_lora" {
 - `accelerator_count` (Number) GPUs per replica.
 - `accelerator_type` (String) GPU type, e.g. NVIDIA_A100_80GB, NVIDIA_H100_80GB, NVIDIA_H200_141GB, AMD_MI300X_192GB.
 - `accept_shapeless_risk` (Boolean) Create the deployment without a shape. Requires `accelerator_type` and can't be combined with `deployment_shape`. Only used when the deployment is created. Defaults to `false`.
+- `annotations` (Map of String) Key-value annotations. Keys must start with `custom/`; other annotations on the deployment are left alone.
 - `deployment_shape` (String) Deployment shape name or version, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or `"default"` to let Fireworks pick a validated shape for the base model. The `fireworks_deployment_shape` data source finds one. Defaults to `"default"` unless `accept_shapeless_risk` is true. `"default"` is only accepted when the deployment is created.
 - `description` (String) Description of the deployment.
 - `display_name` (String) Human-readable name (max 64 characters).

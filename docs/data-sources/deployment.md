@@ -32,6 +32,7 @@ output "deployment_state" {
 ### Read-Only
 
 - `accelerator_type` (String) GPU type serving the deployment.
+- `annotations` (Map of String) The deployment's custom/ annotations.
 - `base_model` (String) Model the deployment serves.
 - `deployment_shape_version` (String) Shape version the deployment runs on. Null for a shapeless deployment.
 - `display_name` (String) Human-readable name.

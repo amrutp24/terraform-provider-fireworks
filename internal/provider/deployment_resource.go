@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/amrutp24/terraform-provider-fireworks/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -48,6 +49,7 @@ type DeploymentResourceModel struct {
 	Precision        types.String `tfsdk:"precision"`
 	Region           types.String `tfsdk:"region"`
 	EnableAddons     types.Bool   `tfsdk:"enable_addons"`
+	Annotations      types.Map    `tfsdk:"annotations"`
 	DeploymentShape  types.String `tfsdk:"deployment_shape"`
 	ShapeVersion     types.String `tfsdk:"deployment_shape_version"`
 	AcceptShapeless  types.Bool   `tfsdk:"accept_shapeless_risk"`
@@ -167,6 +169,14 @@ func (r *DeploymentResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Optional: true,
 				Computed: true,
 			},
+			"annotations": schema.MapAttribute{
+				Description: "Key-value annotations. Keys must start with \"custom/\"; other annotations on the " +
+					"deployment are left alone.",
+				MarkdownDescription: "Key-value annotations. Keys must start with `custom/`; other annotations on " +
+					"the deployment are left alone.",
+				ElementType: types.StringType,
+				Optional:    true,
+			},
 			"wait_for_ready": schema.BoolAttribute{
 				Description: "Whether to wait until the deployment reaches READY state. Defaults to true.",
 				Optional:    true,
@@ -224,6 +234,9 @@ func (m *DeploymentResourceModel) toAPI() *client.Deployment {
 	if !m.EnableAddons.IsNull() && !m.EnableAddons.IsUnknown() {
 		dep.EnableAddons = m.EnableAddons.ValueBoolPointer()
 	}
+	if !m.Annotations.IsNull() && !m.Annotations.IsUnknown() {
+		dep.Annotations = annotationsToAPI(m.Annotations)
+	}
 	if !m.Region.IsNull() && m.Region.ValueString() != "" {
 		dep.Placement = &client.Placement{Region: m.Region.ValueString()}
 	}
@@ -262,6 +275,7 @@ func (m *DeploymentResourceModel) fromAPI(dep *client.Deployment) {
 	m.AcceleratorType = stringOrNull(dep.AcceleratorType)
 	m.Precision = stringOrNull(dep.Precision)
 	m.EnableAddons = boolOrFalse(dep.EnableAddons)
+	m.Annotations = annotationsFromAPI(dep.Annotations, m.Annotations)
 
 	// The API reports the resolved shape version, never "default" or the bare
 	// shape name. Keep the configured value and expose the version separately;
@@ -270,6 +284,34 @@ func (m *DeploymentResourceModel) fromAPI(dep *client.Deployment) {
 	if m.DeploymentShape.IsNull() || m.DeploymentShape.IsUnknown() {
 		m.DeploymentShape = stringOrNull(shapeNameFromVersion(dep.DeploymentShape))
 	}
+}
+
+func annotationsToAPI(m types.Map) *map[string]string {
+	out := map[string]string{}
+	for k, v := range m.Elements() {
+		if s, ok := v.(types.String); ok {
+			out[k] = s.ValueString()
+		}
+	}
+	return &out
+}
+
+// annotationsFromAPI keeps only custom/ keys, so annotations Fireworks adds
+// itself never show up as drift. With none and nothing configured it stays
+// null rather than an empty map.
+func annotationsFromAPI(api *map[string]string, current types.Map) types.Map {
+	custom := map[string]attr.Value{}
+	if api != nil {
+		for k, v := range *api {
+			if strings.HasPrefix(k, client.CustomAnnotationPrefix) {
+				custom[k] = types.StringValue(v)
+			}
+		}
+	}
+	if len(custom) == 0 && current.IsNull() {
+		return types.MapNull(types.StringType)
+	}
+	return types.MapValueMust(types.StringType, custom)
 }
 
 // regionFromAPI treats REGION_UNSPECIFIED, which the API returns when no
@@ -399,6 +441,12 @@ func (r *DeploymentResource) Update(ctx context.Context, req resource.UpdateRequ
 		data.DeploymentShape.ValueString() != client.DefaultDeploymentShape {
 		in.DeploymentShape = data.DeploymentShape.ValueString()
 	}
+	// Only send annotations when they change; removing them all sends an empty
+	// map to clear them.
+	in.Annotations = nil
+	if !data.Annotations.Equal(state.Annotations) {
+		in.Annotations = annotationsToAPI(data.Annotations)
+	}
 	dep, err := r.client.UpdateDeployment(ctx, id, in)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating deployment", err.Error())
@@ -449,10 +497,25 @@ func (r *DeploymentResource) ImportState(ctx context.Context, req resource.Impor
 func (r *DeploymentResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
 	var shape, accelerator types.String
 	var shapeless types.Bool
+	var annotations types.Map
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("deployment_shape"), &shape)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("accelerator_type"), &accelerator)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("accept_shapeless_risk"), &shapeless)...)
-	if resp.Diagnostics.HasError() || !shapeless.ValueBool() {
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("annotations"), &annotations)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// The API rejects other keys with 403; catch it at plan time instead.
+	for k := range annotations.Elements() {
+		if !strings.HasPrefix(k, client.CustomAnnotationPrefix) {
+			resp.Diagnostics.AddAttributeError(
+				path.Root("annotations").AtMapKey(k),
+				"Invalid annotation key",
+				fmt.Sprintf("Annotation key %q must start with %q.", k, client.CustomAnnotationPrefix),
+			)
+		}
+	}
+	if !shapeless.ValueBool() {
 		return
 	}
 	if !shape.IsNull() && !shape.IsUnknown() {

@@ -31,6 +31,8 @@ type Deployment struct {
 	Precision        string     `json:"precision,omitempty"`
 	Placement        *Placement `json:"placement,omitempty"`
 	EnableAddons     *bool      `json:"enableAddons,omitempty"`
+	// Annotations is a pointer so an empty map can be sent to clear them.
+	Annotations *map[string]string `json:"annotations,omitempty"`
 
 	// DeploymentShape takes a shape name or "default" on create. The API
 	// replaces it with the resolved shape version name.
@@ -44,6 +46,10 @@ type Deployment struct {
 // DefaultDeploymentShape asks the API to pick a validated shape for the base
 // model. Only accepted on create.
 const DefaultDeploymentShape = "default"
+
+// CustomAnnotationPrefix is required on annotation keys written through the
+// API; other keys are reserved for Fireworks.
+const CustomAnnotationPrefix = "custom/"
 
 // RegionUnspecified is what the API reports as placement.region when no
 // region was requested.

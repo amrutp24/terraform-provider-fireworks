@@ -123,6 +123,11 @@ func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request,
 			http.Error(w, `{"code":3,"message":"accelerator_type must be specified for non-embeddings engines"}`, http.StatusBadRequest)
 			return
 		}
+		if bad := nonCustomAnnotation(dep.Annotations); bad != "" {
+			http.Error(w, fmt.Sprintf(`{"code":7,"message":"tag key %q is not customer-writable; tag keys must start with \"custom/\""}`, bad), http.StatusForbidden)
+			return
+		}
+		dep.Annotations = withSystemAnnotation(dep.Annotations, nil)
 		dep.DeploymentShape = resolveMockShape(dep.DeploymentShape)
 		m.nextID++
 		depID := fmt.Sprintf("dep%d", m.nextID)
@@ -167,6 +172,15 @@ func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request,
 		}
 		if patch.Placement == nil {
 			patch.Placement = existing.Placement
+		}
+		if bad := nonCustomAnnotation(patch.Annotations); bad != "" {
+			http.Error(w, fmt.Sprintf(`{"code":7,"message":"tag key %q is not customer-writable; tag keys must start with \"custom/\""}`, bad), http.StatusForbidden)
+			return
+		}
+		if patch.Annotations == nil {
+			patch.Annotations = existing.Annotations
+		} else {
+			patch.Annotations = withSystemAnnotation(patch.Annotations, existing.Annotations)
 		}
 		applyDeploymentDefaults(&patch)
 		m.deployments[id] = &patch

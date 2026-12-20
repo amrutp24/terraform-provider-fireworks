@@ -85,7 +85,7 @@ this provider nor `terraform plan` reports cost.
 
 | Name | Notes |
 | --- | --- |
-| `fireworks_deployment` | On-demand GPU inference. CRUD, import, waits for `READY`. |
+| `fireworks_deployment` | On-demand GPU inference. CRUD, import, waits for `READY`. Annotations must use `custom/` keys. |
 | `fireworks_dataset` | Deprecated. Fireworks no longer creates datasets; existing ones can be read, imported and deleted. |
 | `fireworks_supervised_fine_tuning_job` | Deprecated. Fireworks no longer accepts new managed fine-tuning jobs; existing ones can be read, imported, cancelled and deleted. |
 | `fireworks_secret` | Account secret. `value_wo` (Terraform 1.11+) keeps the value out of state; `value` stores it there. The API never returns it, so changes made outside Terraform aren't detected. |

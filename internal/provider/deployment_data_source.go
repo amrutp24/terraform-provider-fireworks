@@ -35,6 +35,7 @@ type DeploymentDataSourceModel struct {
 	Precision       types.String `tfsdk:"precision"`
 	EnableAddons    types.Bool   `tfsdk:"enable_addons"`
 	ShapeVersion    types.String `tfsdk:"deployment_shape_version"`
+	Annotations     types.Map    `tfsdk:"annotations"`
 	State           types.String `tfsdk:"state"`
 }
 
@@ -80,6 +81,11 @@ func (d *DeploymentDataSource) Schema(ctx context.Context, req datasource.Schema
 			},
 			"enable_addons": schema.BoolAttribute{
 				Description: "Whether LoRA addons can be loaded onto the deployment.",
+				Computed:    true,
+			},
+			"annotations": schema.MapAttribute{
+				Description: "The deployment's custom/ annotations.",
+				ElementType: types.StringType,
 				Computed:    true,
 			},
 			"deployment_shape_version": schema.StringAttribute{
@@ -131,6 +137,7 @@ func (d *DeploymentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	data.Precision = stringOrNull(dep.Precision)
 	data.EnableAddons = boolOrFalse(dep.EnableAddons)
 	data.ShapeVersion = stringOrNull(dep.DeploymentShape)
+	data.Annotations = annotationsFromAPI(dep.Annotations, types.MapNull(types.StringType))
 	data.State = types.StringValue(dep.State)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

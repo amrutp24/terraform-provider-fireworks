@@ -5,6 +5,12 @@ resource "fireworks_deployment" "llama" {
   display_name      = "prod inference"
   min_replica_count = 0 # scale to zero when idle
   max_replica_count = 2
+
+  # Keys must start with "custom/".
+  annotations = {
+    "custom/team" = "ml-platform"
+    "custom/env"  = "prod"
+  }
 }
 
 # A specific shape. Hardware and precision come from the shape, so leave

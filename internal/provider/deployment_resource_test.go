@@ -55,7 +55,7 @@ resource "fireworks_deployment" "test" {
 				ResourceName:            "fireworks_deployment.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"wait_for_ready"},
+				ImportStateVerifyIgnore: []string{"wait_for_ready", "deployment_shape"},
 			},
 		},
 	})
@@ -103,7 +103,7 @@ resource "fireworks_deployment" "test" {
 				ResourceName:            "fireworks_deployment.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
-				ImportStateVerifyIgnore: []string{"wait_for_ready"},
+				ImportStateVerifyIgnore: []string{"wait_for_ready", "deployment_shape"},
 			},
 			// The API rejects addons on quantized precisions.
 			{
@@ -133,6 +133,7 @@ data "fireworks_deployment" "lookup" {
 					resource.TestCheckResourceAttr("data.fireworks_deployment.lookup", "base_model", "accounts/fireworks/models/llama-v3p1-8b-instruct"),
 					resource.TestCheckResourceAttr("data.fireworks_deployment.lookup", "state", "READY"),
 					resource.TestCheckResourceAttr("data.fireworks_deployment.lookup", "enable_addons", "false"),
+					resource.TestCheckResourceAttr("data.fireworks_deployment.lookup", "deployment_shape_version", "accounts/fireworks/deploymentShapes/mock-default/versions/v1"),
 				),
 			},
 		},

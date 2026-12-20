@@ -102,6 +102,21 @@ func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request,
 			http.Error(w, `{"code":3,"message":"addons cannot be enabled with quantized precisions (FP8/FP4)"}`, http.StatusBadRequest)
 			return
 		}
+		// Real-API rules (verified 2026-11-10): a shape or the shapeless opt-in
+		// is required, and the two are mutually exclusive.
+		shapeless := r.URL.Query().Get("acceptShapelessRisk") == "true"
+		switch {
+		case dep.DeploymentShape == "" && !shapeless:
+			http.Error(w, `{"code":3,"message":"this deployment must either specify a shape or explicitly opt-in to the risks of shapeless deployments"}`, http.StatusBadRequest)
+			return
+		case dep.DeploymentShape != "" && shapeless:
+			http.Error(w, `{"code":3,"message":"acceptShapelessRisk is mutually exclusive with deploymentShape"}`, http.StatusBadRequest)
+			return
+		case shapeless && dep.AcceleratorType == "":
+			http.Error(w, `{"code":3,"message":"accelerator_type must be specified for non-embeddings engines"}`, http.StatusBadRequest)
+			return
+		}
+		dep.DeploymentShape = resolveMockShape(dep.DeploymentShape)
 		m.nextID++
 		depID := fmt.Sprintf("dep%d", m.nextID)
 		dep.Name = "accounts/test-account/deployments/" + depID
@@ -131,9 +146,21 @@ func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request,
 			http.Error(w, `{"code":3,"message":"addons cannot be enabled with quantized precisions (FP8/FP4)"}`, http.StatusBadRequest)
 			return
 		}
+		if patch.DeploymentShape == client.DefaultDeploymentShape {
+			http.Error(w, `{"code":3,"message":"deploymentShape \"default\" is only accepted on create"}`, http.StatusBadRequest)
+			return
+		}
 		patch.Name = existing.Name
 		patch.CreateTime = existing.CreateTime
 		patch.State = client.DeploymentStateReady
+		if patch.DeploymentShape == "" {
+			patch.DeploymentShape = existing.DeploymentShape
+		} else {
+			patch.DeploymentShape = resolveMockShape(patch.DeploymentShape)
+		}
+		if patch.Placement == nil {
+			patch.Placement = existing.Placement
+		}
 		applyDeploymentDefaults(&patch)
 		m.deployments[id] = &patch
 		writeJSON(w, &patch)
@@ -174,9 +201,30 @@ func applyDeploymentDefaults(dep *client.Deployment) {
 	if dep.Precision == "" {
 		dep.Precision = "FP16"
 	}
-	// The API leaves false bools out of responses.
-	if dep.EnableAddons != nil && !*dep.EnableAddons {
-		dep.EnableAddons = nil
+	// The API returns enableAddons explicitly, false included.
+	if dep.EnableAddons == nil {
+		f := false
+		dep.EnableAddons = &f
+	}
+	// With no region requested the API reports a global placement with an
+	// unspecified region.
+	if dep.Placement == nil || dep.Placement.Region == "" {
+		dep.Placement = &client.Placement{MultiRegion: "GLOBAL", Region: client.RegionUnspecified}
+	}
+}
+
+// resolveMockShape mimics the API replacing a shape name (or "default") with
+// a shape version name.
+func resolveMockShape(shape string) string {
+	switch {
+	case shape == "":
+		return ""
+	case shape == client.DefaultDeploymentShape:
+		return "accounts/fireworks/deploymentShapes/mock-default/versions/v1"
+	case strings.Contains(shape, "/versions/"):
+		return shape
+	default:
+		return shape + "/versions/v1"
 	}
 }
 

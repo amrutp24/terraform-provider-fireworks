@@ -60,14 +60,20 @@ spend.
 
 ```terraform
 resource "fireworks_deployment" "llama" {
-  base_model       = "accounts/fireworks/models/llama-v3p1-8b-instruct"
-  accelerator_type = "NVIDIA_H100_80GB"
+  base_model = "accounts/fireworks/models/llama-v3p1-8b-instruct"
 
   # Scale to zero; the first request afterwards pays a cold start.
   min_replica_count = 0
   max_replica_count = 2
 }
 ```
+
+Fireworks requires a deployment shape. When `deployment_shape` is unset the
+provider asks for `"default"`, and Fireworks picks a validated shape for the
+model. Set a shape name to pin one; `deployment_shape_version` shows the
+version Fireworks resolved. Settings that conflict with the shape, such as
+`accelerator_type` or `precision`, make the create fail with an error that
+names them.
 
 `apply` waits for `READY`. Set `wait_for_ready = false` to return once the API
 accepts the request.

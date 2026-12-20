@@ -34,6 +34,7 @@ type DeploymentDataSourceModel struct {
 	AcceleratorType types.String `tfsdk:"accelerator_type"`
 	Precision       types.String `tfsdk:"precision"`
 	EnableAddons    types.Bool   `tfsdk:"enable_addons"`
+	ShapeVersion    types.String `tfsdk:"deployment_shape_version"`
 	State           types.String `tfsdk:"state"`
 }
 
@@ -81,6 +82,10 @@ func (d *DeploymentDataSource) Schema(ctx context.Context, req datasource.Schema
 				Description: "Whether LoRA addons can be loaded onto the deployment.",
 				Computed:    true,
 			},
+			"deployment_shape_version": schema.StringAttribute{
+				Description: "Shape version the deployment runs on. Null for a shapeless deployment.",
+				Computed:    true,
+			},
 			"state": schema.StringAttribute{
 				Description: "Current deployment state (CREATING, READY, UPDATING, DELETING, FAILED).",
 				Computed:    true,
@@ -125,6 +130,7 @@ func (d *DeploymentDataSource) Read(ctx context.Context, req datasource.ReadRequ
 	data.AcceleratorType = stringOrNull(dep.AcceleratorType)
 	data.Precision = stringOrNull(dep.Precision)
 	data.EnableAddons = boolOrFalse(dep.EnableAddons)
+	data.ShapeVersion = stringOrNull(dep.DeploymentShape)
 	data.State = types.StringValue(dep.State)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)

@@ -16,22 +16,22 @@ An on-demand GPU inference deployment. Billed per GPU-minute while replicas are 
 ## Example Usage
 
 ```terraform
+# Fireworks picks a validated shape for the model ("default" is used when
+# deployment_shape is unset).
 resource "fireworks_deployment" "llama" {
   base_model        = "accounts/fireworks/models/llama-v3p1-8b-instruct"
   display_name      = "prod inference"
   min_replica_count = 0 # scale to zero when idle
   max_replica_count = 2
-  accelerator_type  = "NVIDIA_H100_80GB"
-  precision         = "FP8"
-  region            = "US_IOWA_1"
 }
 
-# A deployment that can serve LoRA adapters (multi-LoRA). Addons need a
-# BF16 shape; FP8 and FP4 don't support them.
+# A specific shape. Hardware and precision come from the shape, so leave
+# accelerator_type and precision unset unless the shape allows overrides.
+# This one supports LoRA adapters (multi-LoRA).
 resource "fireworks_deployment" "multi_lora" {
-  base_model    = "accounts/fireworks/models/llama-v3p1-8b-instruct"
-  precision     = "BF16"
-  enable_addons = true
+  base_model       = "accounts/fireworks/models/mistral-7b"
+  deployment_shape = "accounts/fireworks/deploymentShapes/un5mmc48"
+  enable_addons    = true
 }
 ```
 
@@ -46,18 +46,21 @@ resource "fireworks_deployment" "multi_lora" {
 
 - `accelerator_count` (Number) GPUs per replica.
 - `accelerator_type` (String) GPU type, e.g. NVIDIA_A100_80GB, NVIDIA_H100_80GB, NVIDIA_H200_141GB, AMD_MI300X_192GB.
+- `accept_shapeless_risk` (Boolean) Create the deployment without a shape. Requires `accelerator_type` and can't be combined with `deployment_shape`. Only used when the deployment is created. Defaults to `false`.
+- `deployment_shape` (String) Deployment shape name, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or `"default"` to let Fireworks pick a validated shape for the base model. Defaults to `"default"` unless `accept_shapeless_risk` is true. `"default"` is only accepted when the deployment is created.
 - `description` (String) Description of the deployment.
 - `display_name` (String) Human-readable name (max 64 characters).
 - `enable_addons` (Boolean) Whether LoRA adapters can be loaded onto this deployment (multi-LoRA). FP8 and FP4 precisions don't support addons; use BF16. API default: `false`.
 - `max_replica_count` (Number) Maximum replicas for autoscaling. API default: max(min_replica_count, 1).
 - `min_replica_count` (Number) Minimum replicas. 0 enables scale-to-zero. API default: 0.
 - `precision` (String) Model serving precision, e.g. FP16, FP8, BF16, NF4.
-- `region` (String) Placement region, e.g. US_IOWA_1, EU_FRANKFURT_1.
+- `region` (String) Placement region, e.g. US_IOWA_1, EU_FRANKFURT_1. Null when the API doesn't pin one.
 - `wait_for_ready` (Boolean) Whether to wait until the deployment reaches READY state. Defaults to true.
 
 ### Read-Only
 
 - `create_time` (String) Creation timestamp (RFC 3339).
+- `deployment_shape_version` (String) Shape version the API resolved deployment_shape to.
 - `id` (String) Deployment ID (last segment of the resource name).
 - `name` (String) Full resource name, e.g. accounts/my-account/deployments/abc123.
 - `state` (String) Current deployment state (CREATING, READY, UPDATING, DELETING, FAILED).

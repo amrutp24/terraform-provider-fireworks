@@ -32,13 +32,34 @@ type Deployment struct {
 	Placement        *Placement `json:"placement,omitempty"`
 	EnableAddons     *bool      `json:"enableAddons,omitempty"`
 
+	// DeploymentShape takes a shape name or "default" on create. The API
+	// replaces it with the resolved shape version name.
+	DeploymentShape string `json:"deploymentShape,omitempty"`
+
 	// Read-only.
 	State      string `json:"state,omitempty"`
 	CreateTime string `json:"createTime,omitempty"`
 }
 
+// DefaultDeploymentShape asks the API to pick a validated shape for the base
+// model. Only accepted on create.
+const DefaultDeploymentShape = "default"
+
+// RegionUnspecified is what the API reports as placement.region when no
+// region was requested.
+const RegionUnspecified = "REGION_UNSPECIFIED"
+
 type Placement struct {
-	Region string `json:"region,omitempty"`
+	Region      string   `json:"region,omitempty"`
+	MultiRegion string   `json:"multiRegion,omitempty"`
+	Regions     []string `json:"regions,omitempty"`
+}
+
+// CreateDeploymentOptions are query parameters for CreateDeployment.
+type CreateDeploymentOptions struct {
+	// AcceptShapelessRisk creates the deployment without a shape. It can't be
+	// combined with DeploymentShape.
+	AcceptShapelessRisk bool
 }
 
 func (c *Client) deploymentsPath() string {
@@ -49,9 +70,13 @@ func (c *Client) deploymentPath(id string) string {
 	return c.deploymentsPath() + "/" + id
 }
 
-func (c *Client) CreateDeployment(ctx context.Context, dep *Deployment) (*Deployment, error) {
+func (c *Client) CreateDeployment(ctx context.Context, dep *Deployment, opts CreateDeploymentOptions) (*Deployment, error) {
 	var out Deployment
-	if err := c.do(ctx, http.MethodPost, c.deploymentsPath(), dep, &out); err != nil {
+	path := c.deploymentsPath()
+	if opts.AcceptShapelessRisk {
+		path += "?acceptShapelessRisk=true"
+	}
+	if err := c.do(ctx, http.MethodPost, path, dep, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil

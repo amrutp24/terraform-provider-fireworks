@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/amrutp24/terraform-provider-fireworks/internal/client"
@@ -19,9 +20,10 @@ import (
 const createTimeout = 30 * time.Minute
 
 var (
-	_ resource.Resource                = &DeploymentResource{}
-	_ resource.ResourceWithConfigure   = &DeploymentResource{}
-	_ resource.ResourceWithImportState = &DeploymentResource{}
+	_ resource.Resource                   = &DeploymentResource{}
+	_ resource.ResourceWithConfigure      = &DeploymentResource{}
+	_ resource.ResourceWithImportState    = &DeploymentResource{}
+	_ resource.ResourceWithValidateConfig = &DeploymentResource{}
 )
 
 func NewDeploymentResource() resource.Resource {
@@ -46,6 +48,9 @@ type DeploymentResourceModel struct {
 	Precision        types.String `tfsdk:"precision"`
 	Region           types.String `tfsdk:"region"`
 	EnableAddons     types.Bool   `tfsdk:"enable_addons"`
+	DeploymentShape  types.String `tfsdk:"deployment_shape"`
+	ShapeVersion     types.String `tfsdk:"deployment_shape_version"`
+	AcceptShapeless  types.Bool   `tfsdk:"accept_shapeless_risk"`
 	WaitForReady     types.Bool   `tfsdk:"wait_for_ready"`
 	State            types.String `tfsdk:"state"`
 	CreateTime       types.String `tfsdk:"create_time"`
@@ -116,8 +121,41 @@ func (r *DeploymentResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Computed:    true,
 			},
 			"region": schema.StringAttribute{
-				Description: "Placement region, e.g. US_IOWA_1, EU_FRANKFURT_1.",
+				Description: "Placement region, e.g. US_IOWA_1, EU_FRANKFURT_1. Null when the API doesn't pin one.",
 				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"deployment_shape": schema.StringAttribute{
+				Description: "Deployment shape name, e.g. accounts/fireworks/deploymentShapes/my-shape, or \"default\" " +
+					"to let Fireworks pick a validated shape for the base model. Defaults to \"default\" unless " +
+					"accept_shapeless_risk is true. \"default\" is only accepted when the deployment is created.",
+				MarkdownDescription: "Deployment shape name, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or " +
+					"`\"default\"` to let Fireworks pick a validated shape for the base model. Defaults to `\"default\"` " +
+					"unless `accept_shapeless_risk` is true. `\"default\"` is only accepted when the deployment is created.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"deployment_shape_version": schema.StringAttribute{
+				Description: "Shape version the API resolved deployment_shape to.",
+				Computed:    true,
+				PlanModifiers: []planmodifier.String{
+					shapeVersionPlanModifier{},
+				},
+			},
+			"accept_shapeless_risk": schema.BoolAttribute{
+				Description: "Create the deployment without a shape. Requires accelerator_type and can't be combined " +
+					"with deployment_shape. Only used when the deployment is created. Defaults to false.",
+				MarkdownDescription: "Create the deployment without a shape. Requires `accelerator_type` and can't be " +
+					"combined with `deployment_shape`. Only used when the deployment is created. Defaults to `false`.",
+				Optional: true,
+				Computed: true,
+				Default:  booldefault.StaticBool(false),
 			},
 			"enable_addons": schema.BoolAttribute{
 				Description: "Whether LoRA adapters can be loaded onto this deployment (multi-LoRA). " +
@@ -213,21 +251,44 @@ func (m *DeploymentResourceModel) fromAPI(dep *client.Deployment) {
 	if dep.Description != "" || !m.Description.IsNull() {
 		m.Description = stringOrNull(dep.Description)
 	}
-	if dep.Placement != nil && dep.Placement.Region != "" {
-		m.Region = types.StringValue(dep.Placement.Region)
-	}
 
 	// Optional+computed attributes always take the server's value.
+	m.Region = regionFromAPI(dep.Placement)
 	m.MinReplicaCount = int64OrNull(dep.MinReplicaCount)
 	m.MaxReplicaCount = int64OrNull(dep.MaxReplicaCount)
 	m.AcceleratorCount = int64OrNull(dep.AcceleratorCount)
 	m.AcceleratorType = stringOrNull(dep.AcceleratorType)
 	m.Precision = stringOrNull(dep.Precision)
 	m.EnableAddons = boolOrFalse(dep.EnableAddons)
+
+	// The API reports the resolved shape version, never "default" or the bare
+	// shape name. Keep the configured value and expose the version separately;
+	// after an import there is no configured value, so use the shape name.
+	m.ShapeVersion = stringOrNull(dep.DeploymentShape)
+	if m.DeploymentShape.IsNull() || m.DeploymentShape.IsUnknown() {
+		m.DeploymentShape = stringOrNull(shapeNameFromVersion(dep.DeploymentShape))
+	}
 }
 
-// boolOrFalse maps an absent bool to false. The API leaves false bools out of
-// responses, so absent and false mean the same thing.
+// regionFromAPI treats REGION_UNSPECIFIED, which the API returns when no
+// region was requested, as no region.
+func regionFromAPI(p *client.Placement) types.String {
+	if p == nil || p.Region == client.RegionUnspecified {
+		return types.StringNull()
+	}
+	return stringOrNull(p.Region)
+}
+
+// shapeNameFromVersion strips the version from a shape version name:
+// accounts/a/deploymentShapes/s/versions/v becomes accounts/a/deploymentShapes/s.
+func shapeNameFromVersion(v string) string {
+	if i := strings.Index(v, "/versions/"); i >= 0 {
+		return v[:i]
+	}
+	return v
+}
+
+// boolOrFalse maps an absent bool to false.
 func boolOrFalse(v *bool) types.Bool {
 	return types.BoolValue(v != nil && *v)
 }
@@ -253,7 +314,19 @@ func (r *DeploymentResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 
-	dep, err := r.client.CreateDeployment(ctx, data.toAPI())
+	shapeless := data.AcceptShapeless.ValueBool()
+	in := data.toAPI()
+	switch {
+	case shapeless:
+		data.DeploymentShape = types.StringNull()
+	case data.DeploymentShape.IsNull() || data.DeploymentShape.IsUnknown():
+		data.DeploymentShape = types.StringValue(client.DefaultDeploymentShape)
+		in.DeploymentShape = client.DefaultDeploymentShape
+	default:
+		in.DeploymentShape = data.DeploymentShape.ValueString()
+	}
+
+	dep, err := r.client.CreateDeployment(ctx, in, client.CreateDeploymentOptions{AcceptShapelessRisk: shapeless})
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating deployment", err.Error())
 		return
@@ -317,7 +390,14 @@ func (r *DeploymentResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 
 	id := state.ID.ValueString()
-	dep, err := r.client.UpdateDeployment(ctx, id, data.toAPI())
+	in := data.toAPI()
+	// "default" only means something on create (the API rejects it on update),
+	// so switching to it later keeps the current shape.
+	if !data.DeploymentShape.Equal(state.DeploymentShape) && !data.DeploymentShape.IsNull() &&
+		data.DeploymentShape.ValueString() != client.DefaultDeploymentShape {
+		in.DeploymentShape = data.DeploymentShape.ValueString()
+	}
+	dep, err := r.client.UpdateDeployment(ctx, id, in)
 	if err != nil {
 		resp.Diagnostics.AddError("Error updating deployment", err.Error())
 		return
@@ -357,6 +437,66 @@ func (r *DeploymentResource) Delete(ctx context.Context, req resource.DeleteRequ
 	}
 }
 
+// ImportState sets the ID. accept_shapeless_risk only matters on create, so it
+// is set to its default to avoid a no-op diff after import.
 func (r *DeploymentResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("accept_shapeless_risk"), false)...)
+}
+
+func (r *DeploymentResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var shape, accelerator types.String
+	var shapeless types.Bool
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("deployment_shape"), &shape)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("accelerator_type"), &accelerator)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("accept_shapeless_risk"), &shapeless)...)
+	if resp.Diagnostics.HasError() || !shapeless.ValueBool() {
+		return
+	}
+	if !shape.IsNull() && !shape.IsUnknown() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("accept_shapeless_risk"),
+			"Conflicting deployment shape settings",
+			"accept_shapeless_risk = true can't be combined with deployment_shape.",
+		)
+	}
+	// Without a shape the API needs the hardware spelled out.
+	if accelerator.IsNull() {
+		resp.Diagnostics.AddAttributeError(
+			path.Root("accelerator_type"),
+			"Missing accelerator_type",
+			"A shapeless deployment (accept_shapeless_risk = true) requires accelerator_type.",
+		)
+	}
+}
+
+// shapeVersionPlanModifier keeps deployment_shape_version from state unless
+// deployment_shape changes, in which case the API will resolve a new version.
+type shapeVersionPlanModifier struct{}
+
+func (shapeVersionPlanModifier) Description(context.Context) string {
+	return "Keeps the prior shape version unless deployment_shape changes."
+}
+
+func (m shapeVersionPlanModifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (shapeVersionPlanModifier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
+		return
+	}
+	var planShape, stateShape types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("deployment_shape"), &planShape)...)
+	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("deployment_shape"), &stateShape)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	// An unknown shape here means it wasn't configured; its own plan modifier
+	// keeps the state value, so it isn't changing. Switching to "default" on
+	// an existing deployment doesn't change the shape either.
+	if planShape.IsUnknown() || planShape.Equal(stateShape) ||
+		planShape.ValueString() == client.DefaultDeploymentShape {
+		resp.PlanValue = req.StateValue
+	}
 }

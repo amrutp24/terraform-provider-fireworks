@@ -110,5 +110,6 @@ func (p *FireworksProvider) DataSources(ctx context.Context) []func() datasource
 	return []func() datasource.DataSource{
 		NewDeploymentDataSource,
 		NewModelDataSource,
+		NewDeploymentShapeDataSource,
 	}
 }

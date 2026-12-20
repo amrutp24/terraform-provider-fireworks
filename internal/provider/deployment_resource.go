@@ -129,12 +129,14 @@ func (r *DeploymentResource) Schema(ctx context.Context, req resource.SchemaRequ
 				},
 			},
 			"deployment_shape": schema.StringAttribute{
-				Description: "Deployment shape name, e.g. accounts/fireworks/deploymentShapes/my-shape, or \"default\" " +
-					"to let Fireworks pick a validated shape for the base model. Defaults to \"default\" unless " +
-					"accept_shapeless_risk is true. \"default\" is only accepted when the deployment is created.",
-				MarkdownDescription: "Deployment shape name, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or " +
-					"`\"default\"` to let Fireworks pick a validated shape for the base model. Defaults to `\"default\"` " +
-					"unless `accept_shapeless_risk` is true. `\"default\"` is only accepted when the deployment is created.",
+				Description: "Deployment shape name or version, e.g. accounts/fireworks/deploymentShapes/my-shape, or " +
+					"\"default\" to let Fireworks pick a validated shape for the base model. The fireworks_deployment_shape " +
+					"data source finds one. Defaults to \"default\" unless accept_shapeless_risk is true. \"default\" is " +
+					"only accepted when the deployment is created.",
+				MarkdownDescription: "Deployment shape name or version, e.g. `accounts/fireworks/deploymentShapes/my-shape`, " +
+					"or `\"default\"` to let Fireworks pick a validated shape for the base model. The " +
+					"`fireworks_deployment_shape` data source finds one. Defaults to `\"default\"` unless " +
+					"`accept_shapeless_risk` is true. `\"default\"` is only accepted when the deployment is created.",
 				Optional: true,
 				Computed: true,
 				PlanModifiers: []planmodifier.String{

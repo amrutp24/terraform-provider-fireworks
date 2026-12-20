@@ -47,7 +47,7 @@ resource "fireworks_deployment" "multi_lora" {
 - `accelerator_count` (Number) GPUs per replica.
 - `accelerator_type` (String) GPU type, e.g. NVIDIA_A100_80GB, NVIDIA_H100_80GB, NVIDIA_H200_141GB, AMD_MI300X_192GB.
 - `accept_shapeless_risk` (Boolean) Create the deployment without a shape. Requires `accelerator_type` and can't be combined with `deployment_shape`. Only used when the deployment is created. Defaults to `false`.
-- `deployment_shape` (String) Deployment shape name, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or `"default"` to let Fireworks pick a validated shape for the base model. Defaults to `"default"` unless `accept_shapeless_risk` is true. `"default"` is only accepted when the deployment is created.
+- `deployment_shape` (String) Deployment shape name or version, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or `"default"` to let Fireworks pick a validated shape for the base model. The `fireworks_deployment_shape` data source finds one. Defaults to `"default"` unless `accept_shapeless_risk` is true. `"default"` is only accepted when the deployment is created.
 - `description` (String) Description of the deployment.
 - `display_name` (String) Human-readable name (max 64 characters).
 - `enable_addons` (Boolean) Whether LoRA adapters can be loaded onto this deployment (multi-LoRA). FP8 and FP4 precisions don't support addons; use BF16. API default: `false`.

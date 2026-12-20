@@ -2,6 +2,29 @@
 
 All notable changes to this provider. Versions follow [SemVer](https://semver.org).
 
+## [0.4.0] - 2026-12-20
+
+### Added
+- `fireworks_secret` resource. `value_wo` and `value_wo_version` keep the value out of state (Terraform 1.11+)
+- `fireworks_deployed_model` resource for loading a LoRA or fine-tuned model onto a deployment or serverless
+- `deployment_shape`, `deployment_shape_version`, `accept_shapeless_risk` and `enable_addons` on `fireworks_deployment`
+
+### Fixed
+- `fireworks_deployment` couldn't create deployments because Fireworks now requires a shape. The provider sends `"default"` when none is set
+- Creating a deployment without a region failed with an inconsistent-result error
+
+### Changed
+- Destroying a `fireworks_supervised_fine_tuning_job` that is still queued or running cancels it before deleting it
+- `region` on `fireworks_deployment` is now computed as well as optional
+
+### Deprecated
+- `fireworks_dataset` and `fireworks_supervised_fine_tuning_job`. Fireworks no longer creates datasets or accepts new managed fine-tuning jobs
+
+### Security
+- Go toolchain 1.26.10 → 1.26.12
+- `golang.org/x/net` v0.60.0 → v0.64.0, `golang.org/x/crypto` v0.57.0 → v0.60.0, `github.com/yuin/goldmark` v1.7.7 → v1.7.17
+- CI now scans for secrets (gitleaks), vulnerable dependencies (OSV-Scanner) and code issues (CodeQL)
+
 ## [0.3.2] - 2026-11-09
 
 ### Security

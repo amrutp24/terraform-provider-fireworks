@@ -97,6 +97,7 @@ this provider nor `terraform plan` reports cost.
 | --- | --- |
 | `fireworks_deployment` | An existing deployment. |
 | `fireworks_model` | A model, such as a fine-tune's output model. |
+| `fireworks_deployment_shape` | A validated shape for a model, optionally filtered by preset, GPU, precision or LoRA support, or a named shape's latest version. |
 
 Not implemented: autoscaling policy blocks. API keys can't be managed:
 Fireworks only creates them after a browser sign-in, not with an API key.

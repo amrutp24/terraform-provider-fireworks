@@ -65,6 +65,11 @@ func (m *mockFireworks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	// Paths: /v1/accounts/test-account/{deployments|datasets}[/{id}]
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	// Public shapes are read under the publishing account, not ours.
+	if len(parts) >= 5 && parts[0] == "v1" && parts[1] == "accounts" && parts[3] == "deploymentShapes" {
+		m.serveShapes(w, r, parts)
+		return
+	}
 	if len(parts) < 4 || parts[0] != "v1" || parts[1] != "accounts" || parts[2] != "test-account" {
 		http.NotFound(w, r)
 		return
@@ -88,6 +93,8 @@ func (m *mockFireworks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.serveSecrets(w, r, id)
 	case "deployedModels":
 		m.serveDeployedModels(w, r, id)
+	case "deploymentShapeVersions:match":
+		m.serveMatchShapes(w, r)
 	default:
 		http.NotFound(w, r)
 	}

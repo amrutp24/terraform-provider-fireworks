@@ -83,8 +83,12 @@ schedules that keep replicas warm at set times. Durations are written like
 `apply` waits for `READY`. Set `wait_for_ready = false` to return once the API
 accepts the request.
 
-GPU rates are on the [pricing page](https://fireworks.ai/pricing). Neither
-this provider nor `terraform plan` reports cost.
+`fireworks_cost_estimate` works out the hourly and monthly cost of a
+deployment at its minimum and maximum replica counts, at plan time, so a
+`precondition` can stop a plan that could exceed a budget. Its built-in rates
+are Fireworks' published on-demand prices on a given date and can be out of
+date; the [pricing page](https://fireworks.ai/pricing) is the authority, and
+you can supply your own rate.
 
 ## Use cases
 
@@ -94,6 +98,7 @@ Complete configurations, also published as guides on the registry:
 | --- | --- | --- |
 | Serve a model with scale-to-zero, on the smallest validated shape, with annotations | [`serve-model`](examples/use-cases/serve-model) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/serve-a-model) |
 | Load several LoRA adapters onto one multi-LoRA deployment, or onto serverless | [`lora-adapters`](examples/use-cases/lora-adapters) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/serve-lora-adapters) |
+| Fail a plan whose worst-case GPU cost is over a monthly budget | [`budget-guardrail`](examples/use-cases/budget-guardrail) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/budget-guardrail) |
 | Store an integration key in a secret without writing it to state | [`integration-secrets`](examples/use-cases/integration-secrets) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/keep-secrets-out-of-state) |
 
 The acceptance tests apply each example against the mock API, so they stay
@@ -116,6 +121,7 @@ in step with the provider.
 | `fireworks_deployment` | An existing deployment. |
 | `fireworks_model` | A model, such as a fine-tune's output model. |
 | `fireworks_deployment_shape` | A validated shape for a model, optionally filtered by preset, GPU, precision or LoRA support, or a named shape's latest version. |
+| `fireworks_cost_estimate` | Hourly and monthly cost of a deployment at its minimum and maximum replicas, from published or supplied GPU rates. No API calls. |
 
 API keys can't be managed: Fireworks only creates them after a browser
 sign-in, not with an API key.

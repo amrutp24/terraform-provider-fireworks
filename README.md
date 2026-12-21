@@ -4,7 +4,7 @@
 [![Registry](https://img.shields.io/badge/registry-amrutp24%2Ffireworks-5c4ee5)](https://registry.terraform.io/providers/amrutp24/fireworks/latest)
 
 Terraform provider for [Fireworks AI](https://fireworks.ai): GPU inference
-deployments, fine-tuning datasets, fine-tuning jobs and secrets.
+deployments, LoRA serving and secrets.
 
 Docs: [registry.terraform.io/providers/amrutp24/fireworks/latest/docs](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs).
 Changelog: [CHANGELOG.md](CHANGELOG.md).
@@ -16,13 +16,15 @@ version.
 
 What has been run against the real API:
 
-| Resource | Production |
+| Resource or data source | Production |
 | --- | --- |
-| `fireworks_dataset` | create, refresh, destroy |
-| `fireworks_deployment` | mock tests only; creating one needs a payment method on the account |
-| `fireworks_supervised_fine_tuning_job` | mock tests only; training a real job costs money |
-| `fireworks_model` | mock tests only |
+| `fireworks_deployment` | create requests checked with `validateOnly`; full lifecycle in mock tests |
+| `fireworks_deployment_shape` | all lookups read against the real API |
 | `fireworks_secret` | create, refresh, destroy |
+| `fireworks_deployed_model` | mock tests only; needs a LoRA model on the account |
+| `fireworks_model` | mock tests only |
+| `fireworks_dataset` | create, refresh, destroy, before Fireworks disabled dataset creation |
+| `fireworks_supervised_fine_tuning_job` | mock tests only; Fireworks no longer accepts new jobs |
 
 Where the real API has not been exercised, the schema follows Fireworks'
 documentation.
@@ -34,7 +36,7 @@ terraform {
   required_providers {
     fireworks = {
       source  = "amrutp24/fireworks"
-      version = "~> 0.3"
+      version = "~> 0.5"
     }
   }
 }
@@ -44,11 +46,19 @@ provider "fireworks" {
   account_id = "my-account"
 }
 
-# Datasets are immutable; any change replaces the resource.
-resource "fireworks_dataset" "training" {
-  dataset_id   = "support-tickets-v1"
-  format       = "CHAT"
-  external_url = "gs://my-bucket/support-tickets.jsonl"
+# The smallest shape Fireworks has validated for the model.
+data "fireworks_deployment_shape" "llama" {
+  base_model  = "accounts/fireworks/models/llama-v3p1-8b-instruct"
+  preset_type = "MINIMAL"
+}
+
+resource "fireworks_deployment" "llama" {
+  base_model       = data.fireworks_deployment_shape.llama.base_model
+  deployment_shape = data.fireworks_deployment_shape.llama.version
+
+  # Scale to zero; the first request afterwards pays a cold start.
+  min_replica_count = 0
+  max_replica_count = 2
 }
 ```
 
@@ -58,28 +68,31 @@ A deployment reserves GPUs while replicas are up. `min_replica_count`
 defaults to 0, which scales to zero when idle; anything above 0 is always-on
 spend.
 
-```terraform
-resource "fireworks_deployment" "llama" {
-  base_model = "accounts/fireworks/models/llama-v3p1-8b-instruct"
-
-  # Scale to zero; the first request afterwards pays a cold start.
-  min_replica_count = 0
-  max_replica_count = 2
-}
-```
-
-Fireworks requires a deployment shape. When `deployment_shape` is unset the
-provider asks for `"default"`, and Fireworks picks a validated shape for the
-model. Set a shape name to pin one; `deployment_shape_version` shows the
-version Fireworks resolved. Settings that conflict with the shape, such as
-`accelerator_type` or `precision`, make the create fail with an error that
-names them.
+Fireworks requires a deployment shape. `fireworks_deployment_shape` finds
+one: without a `preset_type` it returns the shape Fireworks picks for
+`"default"`, which is also what the provider sends when `deployment_shape` is
+unset. `deployment_shape_version` shows the version Fireworks resolved.
+Settings that conflict with the shape, such as `accelerator_type` or
+`precision`, make the create fail with an error that names them.
 
 `apply` waits for `READY`. Set `wait_for_ready = false` to return once the API
 accepts the request.
 
 GPU rates are on the [pricing page](https://fireworks.ai/pricing). Neither
 this provider nor `terraform plan` reports cost.
+
+## Use cases
+
+Complete configurations, also published as guides on the registry:
+
+| Use case | Example | Guide |
+| --- | --- | --- |
+| Serve a model with scale-to-zero, on the smallest validated shape, with annotations | [`serve-model`](examples/use-cases/serve-model) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/serve-a-model) |
+| Load several LoRA adapters onto one multi-LoRA deployment, or onto serverless | [`lora-adapters`](examples/use-cases/lora-adapters) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/serve-lora-adapters) |
+| Store an integration key in a secret without writing it to state | [`integration-secrets`](examples/use-cases/integration-secrets) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/keep-secrets-out-of-state) |
+
+The acceptance tests apply each example against the mock API, so they stay
+in step with the provider.
 
 ## Resources
 
@@ -120,8 +133,11 @@ The acceptance tests run against an in-process mock of the Fireworks API, so
 they need no credentials and no GPU spend.
 
 CI runs the build, `golangci-lint`, `govulncheck`, a `tfplugindocs` drift
-check, and the acceptance tests across Terraform 1.5 through latest. `docs/`
-is generated: regenerate it after a schema change or CI fails on the diff.
+check, and the acceptance tests across Terraform 1.5 through latest. A
+separate workflow runs gitleaks, OSV-Scanner and CodeQL on every push and
+weekly. `docs/`
+is generated from the schema, `examples/` and `templates/guides/`: regenerate
+it after changing any of them or CI fails on the diff.
 
 For a local build, put `dev_overrides` for `amrutp24/fireworks` in a
 `dev.tfrc` pointing at `bin/` and set `TF_CLI_CONFIG_FILE` to it ([dev

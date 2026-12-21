@@ -28,6 +28,9 @@ type mockFireworks struct {
 	sftJobs     map[string]*client.SupervisedFineTuningJob
 	models      map[string]*client.Model
 	secrets     map[string]*client.Secret
+	// mergeAutoscaling makes an update merge the autoscaling policy into the
+	// stored one instead of replacing it. The docs don't say which the API does.
+	mergeAutoscaling bool
 
 	deployedModels map[string]*client.DeployedModel
 }
@@ -128,6 +131,10 @@ func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request,
 			return
 		}
 		dep.Annotations = withSystemAnnotation(dep.Annotations, nil)
+		if msg := applyMockAutoscaling(&dep, nil, false); msg != "" {
+			http.Error(w, fmt.Sprintf(`{"code":3,"message":%q}`, msg), http.StatusBadRequest)
+			return
+		}
 		dep.DeploymentShape = resolveMockShape(dep.DeploymentShape)
 		m.nextID++
 		depID := fmt.Sprintf("dep%d", m.nextID)
@@ -181,6 +188,10 @@ func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request,
 			patch.Annotations = existing.Annotations
 		} else {
 			patch.Annotations = withSystemAnnotation(patch.Annotations, existing.Annotations)
+		}
+		if msg := applyMockAutoscaling(&patch, existing.AutoscalingPolicy, m.mergeAutoscaling); msg != "" {
+			http.Error(w, fmt.Sprintf(`{"code":3,"message":%q}`, msg), http.StatusBadRequest)
+			return
 		}
 		applyDeploymentDefaults(&patch)
 		m.deployments[id] = &patch

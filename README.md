@@ -75,6 +75,11 @@ unset. `deployment_shape_version` shows the version Fireworks resolved.
 Settings that conflict with the shape, such as `accelerator_type` or
 `precision`, make the create fail with an error that names them.
 
+`autoscaling_policy` controls how quickly a deployment scales, including
+`scale_to_zero_window` (an hour by default, five minutes at least) and
+schedules that keep replicas warm at set times. Durations are written like
+`"10m"`.
+
 `apply` waits for `READY`. Set `wait_for_ready = false` to return once the API
 accepts the request.
 
@@ -112,8 +117,8 @@ in step with the provider.
 | `fireworks_model` | A model, such as a fine-tune's output model. |
 | `fireworks_deployment_shape` | A validated shape for a model, optionally filtered by preset, GPU, precision or LoRA support, or a named shape's latest version. |
 
-Not implemented: autoscaling policy blocks. API keys can't be managed:
-Fireworks only creates them after a browser sign-in, not with an API key.
+API keys can't be managed: Fireworks only creates them after a browser
+sign-in, not with an API key.
 
 ## Development
 

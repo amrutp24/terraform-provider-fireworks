@@ -38,6 +38,8 @@ type Deployment struct {
 	// replaces it with the resolved shape version name.
 	DeploymentShape string `json:"deploymentShape,omitempty"`
 
+	AutoscalingPolicy *AutoscalingPolicy `json:"autoscalingPolicy,omitempty"`
+
 	// Read-only.
 	State      string `json:"state,omitempty"`
 	CreateTime string `json:"createTime,omitempty"`
@@ -54,6 +56,31 @@ const CustomAnnotationPrefix = "custom/"
 // RegionUnspecified is what the API reports as placement.region when no
 // region was requested.
 const RegionUnspecified = "REGION_UNSPECIFIED"
+
+// AutoscalingPolicy mirrors gatewayAutoscalingPolicy. Durations are protobuf
+// duration strings in whole seconds, e.g. "600s"; the API rejects "10m".
+type AutoscalingPolicy struct {
+	ScaleUpWindow     string             `json:"scaleUpWindow,omitempty"`
+	ScaleDownWindow   string             `json:"scaleDownWindow,omitempty"`
+	ScaleToZeroWindow string             `json:"scaleToZeroWindow,omitempty"`
+	LoadTargets       map[string]float64 `json:"loadTargets,omitempty"`
+	// ScalingSchedules is a pointer so an empty map can be sent to clear them.
+	ScalingSchedules *map[string]ScalingSchedule `json:"scalingSchedules,omitempty"`
+}
+
+// ScalingSchedule raises the minimum replica count for Duration each time the
+// cron Schedule fires.
+type ScalingSchedule struct {
+	MinReplicaCount int64  `json:"minReplicaCount"`
+	Schedule        string `json:"schedule"`
+	Duration        string `json:"duration"`
+	Timezone        string `json:"timezone"`
+	Description     string `json:"description,omitempty"`
+	Disabled        bool   `json:"disabled,omitempty"`
+}
+
+// DefaultLoadTarget is the load-target key the API adds when it is missing.
+const DefaultLoadTarget = "default"
 
 type Placement struct {
 	Region      string   `json:"region,omitempty"`

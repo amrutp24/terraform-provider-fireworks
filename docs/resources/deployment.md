@@ -29,6 +29,21 @@ resource "fireworks_deployment" "llama" {
     "custom/team" = "ml-platform"
     "custom/env"  = "prod"
   }
+
+  autoscaling_policy = {
+    # Scale to zero after 10 idle minutes instead of the default hour.
+    scale_to_zero_window = "10m"
+
+    # Keep one replica warm during working hours.
+    scaling_schedules = {
+      business-hours = {
+        min_replica_count = 1
+        schedule          = "0 8 * * Mon-Fri"
+        duration          = "10h"
+        timezone          = "America/New_York"
+      }
+    }
+  }
 }
 
 # A specific shape. Hardware and precision come from the shape, so leave
@@ -54,6 +69,7 @@ resource "fireworks_deployment" "multi_lora" {
 - `accelerator_type` (String) GPU type, e.g. NVIDIA_A100_80GB, NVIDIA_H100_80GB, NVIDIA_H200_141GB, AMD_MI300X_192GB.
 - `accept_shapeless_risk` (Boolean) Create the deployment without a shape. Requires `accelerator_type` and can't be combined with `deployment_shape`. Only used when the deployment is created. Defaults to `false`.
 - `annotations` (Map of String) Key-value annotations. Keys must start with `custom/`; other annotations on the deployment are left alone.
+- `autoscaling_policy` (Attributes) How the deployment scales between `min_replica_count` and `max_replica_count`. Unset fields keep the API's defaults. Durations are written like `"30s"`, `"10m"` or `"1h"`, in whole seconds. (see [below for nested schema](#nestedatt--autoscaling_policy))
 - `deployment_shape` (String) Deployment shape name or version, e.g. `accounts/fireworks/deploymentShapes/my-shape`, or `"default"` to let Fireworks pick a validated shape for the base model. The `fireworks_deployment_shape` data source finds one. Defaults to `"default"` unless `accept_shapeless_risk` is true. `"default"` is only accepted when the deployment is created.
 - `description` (String) Description of the deployment.
 - `display_name` (String) Human-readable name (max 64 characters).
@@ -71,6 +87,32 @@ resource "fireworks_deployment" "multi_lora" {
 - `id` (String) Deployment ID (last segment of the resource name).
 - `name` (String) Full resource name, e.g. accounts/my-account/deployments/abc123.
 - `state` (String) Current deployment state (CREATING, READY, UPDATING, DELETING, FAILED).
+
+<a id="nestedatt--autoscaling_policy"></a>
+### Nested Schema for `autoscaling_policy`
+
+Optional:
+
+- `load_targets` (Map of Number) Load targets that drive autoscaling. `default` is the target utilization for all metrics, between 0.3 and 0.9; the API uses 0.8 when it is not set.
+- `scale_down_window` (String) How long a lower replica count must be recommended before it applies. At most 1h. API default: 10m.
+- `scale_to_zero_window` (String) How long the deployment must be idle before it scales to zero replicas. At least 5m. Only applies when `min_replica_count` is 0. API default: 1h.
+- `scale_up_window` (String) How long a higher replica count must be recommended before it applies. At most 1h. API default: 30s.
+- `scaling_schedules` (Attributes Map) Schedules that raise the minimum replica count for a period, keyed by name. At most 5. When several are active, the highest `min_replica_count` wins. (see [below for nested schema](#nestedatt--autoscaling_policy--scaling_schedules))
+
+<a id="nestedatt--autoscaling_policy--scaling_schedules"></a>
+### Nested Schema for `autoscaling_policy.scaling_schedules`
+
+Required:
+
+- `duration` (String) How long the schedule stays active each time it starts. Between 5m and 168h (7 days).
+- `min_replica_count` (Number) Minimum replicas while the schedule is active.
+- `schedule` (String) When the schedule starts, as a 5-field cron expression, e.g. "0 8 * * Mon-Fri".
+- `timezone` (String) IANA time zone for the cron expression, e.g. "America/New_York" or "UTC".
+
+Optional:
+
+- `description` (String) What the schedule is for.
+- `disabled` (Boolean) Turns the schedule off without removing it. Defaults to false.
 
 ## Import
 

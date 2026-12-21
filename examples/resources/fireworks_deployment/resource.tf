@@ -11,6 +11,21 @@ resource "fireworks_deployment" "llama" {
     "custom/team" = "ml-platform"
     "custom/env"  = "prod"
   }
+
+  autoscaling_policy = {
+    # Scale to zero after 10 idle minutes instead of the default hour.
+    scale_to_zero_window = "10m"
+
+    # Keep one replica warm during working hours.
+    scaling_schedules = {
+      business-hours = {
+        min_replica_count = 1
+        schedule          = "0 8 * * Mon-Fri"
+        duration          = "10h"
+        timezone          = "America/New_York"
+      }
+    }
+  }
 }
 
 # A specific shape. Hardware and precision come from the shape, so leave

@@ -50,6 +50,7 @@ type DeploymentResourceModel struct {
 	Region           types.String `tfsdk:"region"`
 	EnableAddons     types.Bool   `tfsdk:"enable_addons"`
 	Annotations      types.Map    `tfsdk:"annotations"`
+	Autoscaling      types.Object `tfsdk:"autoscaling_policy"`
 	DeploymentShape  types.String `tfsdk:"deployment_shape"`
 	ShapeVersion     types.String `tfsdk:"deployment_shape_version"`
 	AcceptShapeless  types.Bool   `tfsdk:"accept_shapeless_risk"`
@@ -177,6 +178,7 @@ func (r *DeploymentResource) Schema(ctx context.Context, req resource.SchemaRequ
 				ElementType: types.StringType,
 				Optional:    true,
 			},
+			"autoscaling_policy": autoscalingPolicyAttribute(),
 			"wait_for_ready": schema.BoolAttribute{
 				Description: "Whether to wait until the deployment reaches READY state. Defaults to true.",
 				Optional:    true,
@@ -360,6 +362,12 @@ func (r *DeploymentResource) Create(ctx context.Context, req resource.CreateRequ
 
 	shapeless := data.AcceptShapeless.ValueBool()
 	in := data.toAPI()
+	policy, diags := autoscalingPolicyToAPI(ctx, data.Autoscaling, false)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	in.AutoscalingPolicy = policy
 	switch {
 	case shapeless:
 		data.DeploymentShape = types.StringNull()
@@ -393,6 +401,9 @@ func (r *DeploymentResource) Create(ctx context.Context, req resource.CreateRequ
 	}
 
 	data.fromAPI(dep)
+	autoscaling, diags := autoscalingPolicyFromAPI(ctx, dep.AutoscalingPolicy, data.Autoscaling)
+	resp.Diagnostics.Append(diags...)
+	data.Autoscaling = autoscaling
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -418,6 +429,9 @@ func (r *DeploymentResource) Read(ctx context.Context, req resource.ReadRequest,
 	}
 
 	data.fromAPI(dep)
+	autoscaling, diags := autoscalingPolicyFromAPI(ctx, dep.AutoscalingPolicy, data.Autoscaling)
+	resp.Diagnostics.Append(diags...)
+	data.Autoscaling = autoscaling
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -435,6 +449,14 @@ func (r *DeploymentResource) Update(ctx context.Context, req resource.UpdateRequ
 
 	id := state.ID.ValueString()
 	in := data.toAPI()
+	// Always send the complete policy: the docs don't say whether a PATCH
+	// merges or replaces it, and the plan carries every field.
+	policy, diags := autoscalingPolicyToAPI(ctx, data.Autoscaling, true)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	in.AutoscalingPolicy = policy
 	// "default" only means something on create (the API rejects it on update),
 	// so switching to it later keeps the current shape.
 	if !data.DeploymentShape.Equal(state.DeploymentShape) && !data.DeploymentShape.IsNull() &&
@@ -464,6 +486,9 @@ func (r *DeploymentResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 
 	data.fromAPI(dep)
+	autoscaling, diags := autoscalingPolicyFromAPI(ctx, dep.AutoscalingPolicy, data.Autoscaling)
+	resp.Diagnostics.Append(diags...)
+	data.Autoscaling = autoscaling
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 }
 
@@ -502,9 +527,12 @@ func (r *DeploymentResource) ValidateConfig(ctx context.Context, req resource.Va
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("accelerator_type"), &accelerator)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("accept_shapeless_risk"), &shapeless)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("annotations"), &annotations)...)
+	var autoscaling types.Object
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("autoscaling_policy"), &autoscaling)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	resp.Diagnostics.Append(validateAutoscalingPolicy(ctx, autoscaling)...)
 	// The API rejects other keys with 403; catch it at plan time instead.
 	for k := range annotations.Elements() {
 		if !strings.HasPrefix(k, client.CustomAnnotationPrefix) {

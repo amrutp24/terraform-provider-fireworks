@@ -2,6 +2,13 @@
 
 All notable changes to this provider. Versions follow [SemVer](https://semver.org).
 
+## [0.6.0] - 2026-12-21
+
+### Added
+- `autoscaling_policy` on `fireworks_deployment`: scale-up, scale-down and scale-to-zero windows, load targets, and up to five scaling schedules. Durations are written like `"10m"`
+- `fireworks_cost_estimate` data source: hourly and monthly cost of a deployment at its minimum and maximum replica counts, known at plan time. Built-in rates are Fireworks' published on-demand prices as of 2026-12-21; `gpu_hourly_rate_usd` overrides them
+- Guide and example for failing a plan whose worst-case cost is over a monthly budget
+
 ## [0.5.1] - 2026-12-20
 
 ### Added

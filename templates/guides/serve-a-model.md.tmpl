@@ -1,0 +1,30 @@
+---
+page_title: "Serve a model with scale-to-zero"
+subcategory: "Guides"
+description: |-
+  Deploy a model on the smallest validated shape, scale to zero when idle, and tag it with annotations.
+---
+
+# Serve a model with scale-to-zero
+
+This deploys Llama 3.1 8B on the smallest shape Fireworks has validated for
+it. With `min_replica_count = 0` the deployment has no replicas, and no GPU
+spend, while idle. The first request after an idle period waits for a cold
+start.
+
+`fireworks_deployment_shape` picks the shape. Without a `preset_type` it
+returns the shape Fireworks would choose for `deployment_shape = "default"`.
+Use `FAST` or `THROUGHPUT` for the other presets. The deployment pins the
+exact shape version, so a new version only reaches it when the data source is
+read again and the change is applied.
+
+Annotation keys must start with `custom/`. Annotations Fireworks adds itself
+are left alone and don't show up as changes.
+
+{{ tffile "examples/use-cases/serve-model/main.tf" }}
+
+The `model` output is the model ID to send requests to: the base model plus
+`#` and the deployment name.
+
+GPU rates are on the [pricing page](https://fireworks.ai/pricing). Neither the
+provider nor `terraform plan` reports cost.

@@ -16,11 +16,11 @@ A LoRA model loaded onto a dedicated deployment or onto serverless (the API call
 ## Example Usage
 
 ```terraform
-# Serve the output of a fine-tuning job on serverless.
+# Serve a LoRA model on shared serverless GPUs.
 resource "fireworks_deployed_model" "tuned" {
-  model        = fireworks_supervised_fine_tuning_job.tune.output_model
+  model        = "accounts/my-account/models/support-bot-v1"
   serverless   = true
-  display_name = "llama tune v1"
+  display_name = "support bot v1"
 }
 
 # Or load it onto a dedicated deployment that has addons enabled.

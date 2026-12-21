@@ -2,6 +2,13 @@
 
 All notable changes to this provider. Versions follow [SemVer](https://semver.org).
 
+## [0.5.1] - 2026-12-20
+
+### Added
+- Guides on the registry: serving a model with scale-to-zero, serving LoRA adapters, and keeping integration keys out of state. Matching runnable examples are in `examples/use-cases/`
+
+No changes to the provider itself.
+
 ## [0.5.0] - 2026-12-20
 
 ### Added

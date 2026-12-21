@@ -111,5 +111,6 @@ func (p *FireworksProvider) DataSources(ctx context.Context) []func() datasource
 		NewDeploymentDataSource,
 		NewModelDataSource,
 		NewDeploymentShapeDataSource,
+		NewCostEstimateDataSource,
 	}
 }

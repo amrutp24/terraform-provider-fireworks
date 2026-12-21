@@ -135,6 +135,13 @@ func (c *Client) DeleteDeployment(ctx context.Context, id string) error {
 	return c.do(ctx, http.MethodDelete, c.deploymentPath(id), nil, nil)
 }
 
+// ScaleDeployment asks the API to scale the deployment to replicaCount
+// replicas now: PATCH .../deployments/{id}:scale. Zero is sent explicitly.
+func (c *Client) ScaleDeployment(ctx context.Context, id string, replicaCount int64) error {
+	body := map[string]int64{"replicaCount": replicaCount}
+	return c.do(ctx, http.MethodPatch, c.deploymentPath(id)+":scale", body, nil)
+}
+
 // WaitForDeploymentReady polls until the deployment reaches READY, returning
 // the final object. FAILED is terminal and returns an error.
 func (c *Client) WaitForDeploymentReady(ctx context.Context, id string) (*Deployment, error) {

@@ -21,6 +21,7 @@ What has been run against the real API:
 | `fireworks_deployment` | create requests checked with `validateOnly`; full lifecycle in mock tests |
 | `fireworks_deployment_shape` | all lookups read against the real API |
 | `fireworks_secret` | create, refresh, destroy |
+| `fireworks_deployment_scale` (action) | route checked against the real API; not run on a live deployment, which needs a running GPU |
 | `fireworks_deployed_model` | mock tests only; needs a LoRA model on the account |
 | `fireworks_model` | mock tests only |
 | `fireworks_dataset` | create, refresh, destroy, before Fireworks disabled dataset creation |
@@ -99,6 +100,7 @@ Complete configurations, also published as guides on the registry:
 | Serve a model with scale-to-zero, on the smallest validated shape, with annotations | [`serve-model`](examples/use-cases/serve-model) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/serve-a-model) |
 | Load several LoRA adapters onto one multi-LoRA deployment, or onto serverless | [`lora-adapters`](examples/use-cases/lora-adapters) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/serve-lora-adapters) |
 | Fail a plan whose worst-case GPU cost is over a monthly budget | [`budget-guardrail`](examples/use-cases/budget-guardrail) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/budget-guardrail) |
+| Scale a deployment to zero now, or warm it up ahead of traffic, with an action | [`scale-now`](examples/use-cases/scale-now) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/scale-a-deployment-now) |
 | Store an integration key in a secret without writing it to state | [`integration-secrets`](examples/use-cases/integration-secrets) | [guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/keep-secrets-out-of-state) |
 
 The acceptance tests apply each example against the mock API, so they stay
@@ -122,6 +124,12 @@ in step with the provider.
 | `fireworks_model` | A model, such as a fine-tune's output model. |
 | `fireworks_deployment_shape` | A validated shape for a model, optionally filtered by preset, GPU, precision or LoRA support, or a named shape's latest version. |
 | `fireworks_cost_estimate` | Hourly and monthly cost of a deployment at its minimum and maximum replicas, from published or supplied GPU rates. No API calls. |
+
+## Actions
+
+| Name | Notes |
+| --- | --- |
+| `fireworks_deployment_scale` | Asks Fireworks to scale a deployment to a replica count now, including zero. Needs Terraform 1.14+. Doesn't change the deployment's own settings. |
 
 API keys can't be managed: Fireworks only creates them after a browser
 sign-in, not with an API key.

@@ -78,5 +78,6 @@ output "hardware" {
 The `model` output is the model ID to send requests to: the base model plus
 `#` and the deployment name.
 
-GPU rates are on the [pricing page](https://fireworks.ai/pricing). Neither the
-provider nor `terraform plan` reports cost.
+GPU rates are on the [pricing page](https://fireworks.ai/pricing). To see a
+deployment's cost at plan time, or stop a plan that is over budget, see the
+[budget guardrail guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/budget-guardrail).

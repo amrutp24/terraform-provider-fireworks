@@ -28,6 +28,8 @@ type mockFireworks struct {
 	sftJobs     map[string]*client.SupervisedFineTuningJob
 	models      map[string]*client.Model
 	secrets     map[string]*client.Secret
+	// scaled records the replica count last requested through :scale.
+	scaled map[string]int64
 	// mergeAutoscaling makes an update merge the autoscaling policy into the
 	// stored one instead of replacing it. The docs don't say which the API does.
 	mergeAutoscaling bool
@@ -104,6 +106,11 @@ func (m *mockFireworks) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (m *mockFireworks) serveDeployments(w http.ResponseWriter, r *http.Request, id string) {
+	// PATCH {id}:scale sets the replica count (route verified on the real API).
+	if depID, ok := strings.CutSuffix(id, ":scale"); ok {
+		m.serveScale(w, r, depID)
+		return
+	}
 	switch {
 	case r.Method == http.MethodPost && id == "":
 		var dep client.Deployment

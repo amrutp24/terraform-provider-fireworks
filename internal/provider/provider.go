@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/amrutp24/terraform-provider-fireworks/internal/client"
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -12,7 +13,10 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-var _ provider.Provider = &FireworksProvider{}
+var (
+	_ provider.Provider            = &FireworksProvider{}
+	_ provider.ProviderWithActions = &FireworksProvider{}
+)
 
 // FireworksProvider manages Fireworks AI control-plane resources
 // (deployments, datasets) via https://api.fireworks.ai.
@@ -94,6 +98,7 @@ func (p *FireworksProvider) Configure(ctx context.Context, req provider.Configur
 	c := client.New(data.BaseURL.ValueString(), accountID, apiKey)
 	resp.ResourceData = c
 	resp.DataSourceData = c
+	resp.ActionData = c
 }
 
 func (p *FireworksProvider) Resources(ctx context.Context) []func() resource.Resource {
@@ -112,5 +117,12 @@ func (p *FireworksProvider) DataSources(ctx context.Context) []func() datasource
 		NewModelDataSource,
 		NewDeploymentShapeDataSource,
 		NewCostEstimateDataSource,
+	}
+}
+
+// Actions need Terraform 1.14 or later; older versions ignore them.
+func (p *FireworksProvider) Actions(ctx context.Context) []func() action.Action {
+	return []func() action.Action{
+		NewDeploymentScaleAction,
 	}
 }

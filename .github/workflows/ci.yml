@@ -81,3 +81,30 @@ jobs:
         run: go test ./... -v -timeout 10m
         env:
           TF_ACC: "1"
+
+  # The Conftest policy pack under policy/: Rego unit tests, then the rules
+  # run against real plans made with this build of the provider. Planning
+  # makes no API calls, so no credentials or GPU spend are involved.
+  policy:
+    name: Policy pack
+    runs-on: ubuntu-latest
+    env:
+      # openpolicyagent/conftest v0.71.1, pinned by digest.
+      CONFTEST: >-
+        docker run --rm
+        -v /tmp:/tmp
+        -v ${{ github.workspace }}:${{ github.workspace }}
+        -w ${{ github.workspace }}
+        openpolicyagent/conftest@sha256:0e77cdf7c1fcde035f3c579e4aaa6664ee2a8be5777eaa9af9f520cdd02280c0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_wrapper: false
+      - name: Policy formatting
+        run: $CONFTEST fmt --check policy/fireworks
+      - name: Policy tests
+        run: bash policy/test.sh

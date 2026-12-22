@@ -1,0 +1,6 @@
+fireworks_guardrails:
+  max_replica_count: 2
+  max_scale_to_zero_window: 30m
+  allowed_accelerators:
+    - NVIDIA_H100_80GB
+  monthly_budget_usd: 100000

@@ -1,0 +1,2 @@
+WARN - fireworks_deployment.late: min_replica_count isn't known until apply, so it can't be checked.
+WARN - module.child[0].fireworks_deployment.nested: max_replica_count isn't known until apply, so it can't be checked.

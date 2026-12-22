@@ -1,0 +1,2 @@
+FAIL - The plan's worst-case cost is USD 21170 a month, over the budget of USD 20000.
+WARN - data.fireworks_cost_estimate.late isn't known until apply, so the budget check doesn't include it.

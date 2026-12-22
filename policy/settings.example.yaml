@@ -1,0 +1,18 @@
+# Settings for the guardrail policy. Pass the file to Conftest with --data.
+# Anything left out keeps the default shown here.
+fireworks_guardrails:
+  # Addresses of deployments that may keep replicas running when idle.
+  allow_always_on: []
+
+  # Highest max_replica_count a deployment may have.
+  max_replica_count: 4
+
+  # Longest a deployment may sit idle before it scales to zero.
+  max_scale_to_zero_window: 1h
+
+  # Accelerator types deployments may use. Empty allows any.
+  allowed_accelerators: []
+
+  # Monthly budget in USD for the plan's fireworks_cost_estimate results.
+  # null turns the check off.
+  monthly_budget_usd: null

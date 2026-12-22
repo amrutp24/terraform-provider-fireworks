@@ -1,0 +1,4 @@
+fireworks_guardrails:
+  allow_always_on:
+    - fireworks_deployment.pinned
+    - fireworks_deployment.regional

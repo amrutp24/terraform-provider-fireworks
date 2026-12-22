@@ -1,0 +1,6 @@
+FAIL - fireworks_deployment.big can scale to 3 replicas (max_replica_count), over the limit of 2.
+FAIL - fireworks_deployment.slow waits 45m before scaling to zero (scale_to_zero_window), over the limit of 30m.
+FAIL - fireworks_deployment.default_window waits 1h before scaling to zero (scale_to_zero_window), over the limit of 30m.
+FAIL - fireworks_deployment.gpu uses NVIDIA_B200_180GB, which is not in allowed_accelerators.
+WARN - fireworks_deployment.shaped: accelerator_type isn't known until apply, so it can't be checked against allowed_accelerators.
+WARN - monthly_budget_usd is set, but the plan has no fireworks_cost_estimate result to check against it.

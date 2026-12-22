@@ -106,6 +106,16 @@ Complete configurations, also published as guides on the registry:
 The acceptance tests apply each example against the mock API, so they stay
 in step with the provider.
 
+## Policy pack
+
+[`policy/fireworks`](policy/fireworks) has [Conftest](https://www.conftest.dev)
+rules that check a plan for always-on GPUs, long idle windows, too many
+replicas, accelerators outside an allowed list, and a worst-case cost over a
+budget. The limits are settings; [`settings.example.yaml`](policy/settings.example.yaml)
+lists them. The
+[guide](https://registry.terraform.io/providers/amrutp24/fireworks/latest/docs/guides/policy-guardrails)
+shows how to run it.
+
 ## Resources
 
 | Name | Notes |
@@ -152,7 +162,8 @@ The acceptance tests run against an in-process mock of the Fireworks API, so
 they need no credentials and no GPU spend.
 
 CI runs the build, `golangci-lint`, `govulncheck`, a `tfplugindocs` drift
-check, and the acceptance tests across Terraform 1.5 through latest. A
+check, the acceptance tests across Terraform 1.5 through latest, and the
+policy pack against real plans (`policy/test.sh`). A
 separate workflow runs gitleaks, OSV-Scanner and CodeQL on every push and
 weekly. `docs/`
 is generated from the schema, `examples/` and `templates/guides/`: regenerate

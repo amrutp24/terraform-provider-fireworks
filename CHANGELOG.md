@@ -2,6 +2,15 @@
 
 All notable changes to this provider. Versions follow [SemVer](https://semver.org).
 
+## [0.7.0] - 2026-12-21
+
+### Added
+- `fireworks_deployment_scale` action: asks Fireworks to scale a deployment to a replica count now, including zero. Needs Terraform 1.14 or later
+- Guide and example for stopping or warming up a deployment on demand
+
+### Changed
+- The serve-a-model guide points to the budget guardrail guide for cost
+
 ## [0.6.0] - 2026-12-21
 
 ### Added

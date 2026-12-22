@@ -2,6 +2,14 @@
 
 All notable changes to this provider. Versions follow [SemVer](https://semver.org).
 
+## [0.8.0] - 2026-12-21
+
+### Added
+- Conftest policy pack in `policy/fireworks`: rules that check a plan for always-on GPUs, long idle windows, too many replicas, accelerators outside an allowed list, and a worst-case cost over a budget. The limits are settings
+- Guide for running the policy pack
+
+No changes to the provider itself.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added
